@@ -1,57 +1,68 @@
-# 券商行业轮动研报追踪
+# Broker Sector-Rotation Report Tracker
 
-把券商行业轮动周报/月报转成结构化推荐，回测并比较各家观点。
+English | [中文](README.zh.md)
 
-## 展示看板
+Turns Chinese brokers' weekly and monthly sector-rotation reports into structured recommendations, then backtests and compares the brokers' views.
+
+## Demo dashboard
 
 ```bash
 uv run --extra dashboard streamlit run demo/app.py
 ```
 
-只读 `demo/data/` 里的聚合结果，不需要密钥。
+It reads only the aggregated results in `demo/data/`, so no API keys are needed. Switch between English and Chinese at the top of the page (or append `?lang=zh` to the URL).
 
-## 方法
+## Pipeline
 
+```mermaid
+flowchart TD
+    A["Source reports (PDF / XLSX)"] --> B["Parse<br/>PyMuPDF text and tables + OCR"]
+    B --> C["LLM extraction<br/>2 models x 3 runs, each run cached"]
+    C --> D["Evaluate<br/>consistency check + per-strategy consensus"]
+    D --> E["Sector mapping<br/>constituents → SW level-1"]
+    M["Tushare<br/>prices and index constituents"] --> E
+    M --> F
+    E --> L["DuckDB"]
+    L --> F["Analysis<br/>backtest, per-period excess, similarity, factor exposure"]
+    F --> G["Streamlit dashboard"]
+    R["Manual review<br/>strategy matching"] -.-> F
 ```
-研报文件 → 解析（PyMuPDF / OCR）→ 两个 LLM 各抽取 3 次 → 一致性评估与策略级共识
-        → 行业映射（成分股 → 申万一级）→ 回测、单期超额、相似度、因子暴露
-```
 
-- **抽取可靠性：** 同一篇研报 6 次请求，按行业集合的 Jaccard 判断是否一致；推荐需至少 3 次抽到。
-- **行业映射：** ETF 与指数按成分股归属申万一级；第一大行业占比低于 35% 的视为宽基，不计行业观点。
-- **回测：** 外发后下一交易日开盘买入，周频持有 7 天、月频一个月；基准为中证800全收益。
-- **单期超额：** 每条信号与同一持有期的基准比较，按买入周重抽样给出 95% 区间。
+- **Extraction reliability:** each report is extracted 6 times; agreement is measured by the Jaccard index of the recommended sector sets, and a recommendation needs at least 3 votes.
+- **Sector mapping:** ETFs and indices are assigned to Shenwan (SW) level-1 sectors by their constituents. If the largest sector is below 35%, the instrument counts as broad-market and carries no sector view.
+- **Backtest:** buy at the open of the first trading day after publication; hold weekly signals 7 days and monthly signals one month. Benchmark: CSI 800 Total Return.
+- **Per-period excess:** each signal is compared with the benchmark over the same holding period; the 95% interval comes from resampling by purchase week.
 
-## 结果（展示样本）
+## Results (demo sample)
 
-8 家券商、213 篇研报、313 期信号：平均单期超额 -0.07%，胜率 52.4%，95% 区间 -0.61% ~ 0.47%。
-**区间包含 0，现有数据不能说明这些推荐跑赢了基准。**
+8 brokers, 213 reports, 313 signal periods: mean excess per period -0.07%, win rate 52.4%, 95% interval -0.61% to 0.47%.
+**The interval contains 0, so the data does not show that these recommendations beat the benchmark.**
 
-券商选取规则：清单系列完整、且有行业推荐信号的券商中，研报数最多的 8 家（同数按信号期数），与收益表现无关。
+Broker selection: among brokers with a complete report series and at least one sector signal, the 8 with the most reports (ties broken by number of signal periods). Performance played no part.
 
-## 局限
+## Limitations
 
-- 样本只有约 7 个月；未计交易成本。
-- 行业成分股用当前时点，未按研报日期回溯。
-- LLM 抽取结果未做人工抽检；部分推荐标的取不到行情。
+- Only about 7 months of data; trading costs are not included.
+- Index and ETF constituents are current ones, not as of each report date.
+- LLM extraction results have not been spot-checked by hand; prices are unavailable for some recommended instruments.
 
-## 仓库内容
+## Repository layout
 
-| 路径 | 内容 |
+| Path | Contents |
 |---|---|
-| `src/sector_rotation/` | 解析、抽取、评估、映射、回测、看板 |
-| `demo/` | 展示看板与聚合数据 |
-| `tests/` | 离线测试：`uv run --extra dashboard --extra backtest pytest -q` |
+| `src/sector_rotation/` | Parsing, extraction, evaluation, mapping, backtest, dashboard |
+| `demo/` | Demo dashboard and aggregated data |
+| `tests/` | Offline tests: `uv run --extra dashboard --extra backtest pytest -q` |
 
-本仓库**不含**研报原文、逐篇抽取结果、行情数据和研报获取工具。跑完整流程需自备研报，放在 `data/raw_pdf/pdfs/{docid}.pdf`，
-并提供 `data/raw_pdf/catalog.json`：
+Code comments, prompts and the full (non-demo) dashboard are in Chinese.
+
+This repository does **not** include source reports, per-report extraction results, market data or any report acquisition tool. To run the full pipeline, supply your own reports as `data/raw_pdf/pdfs/{docid}.pdf` together with `data/raw_pdf/catalog.json`:
 
 ```json
-{"reports": {"1": {"docid": "1", "title": "标题", "broker": "券商", "status": "downloaded",
+{"reports": {"1": {"docid": "1", "title": "title", "broker": "broker name", "status": "downloaded",
                    "source_url": "", "list_datetime_raw": "2026年11月01日 09:00", "sha256": ""}}}
 ```
 
-系列信息从 `data/crawl_runs/candidates.csv`（列 `source_report_id`、`系列名`）读取；另需 `.env`（见 `.env.example`）。
-之后依次运行 `rotation parse / extract / evaluate --docid ... / load / factors / backtest`。
+Series information is read from `data/crawl_runs/candidates.csv` (columns `source_report_id`, `系列名`), and API keys from `.env` (see `.env.example`). Then run `rotation parse / extract / evaluate --docid ... / load / factors / backtest`.
 
-仅为研究与工程展示，不构成投资建议。
+For research and engineering demonstration only; not investment advice.
