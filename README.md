@@ -54,3 +54,7 @@ This repository does **not** include source reports, per-report extraction resul
 Series information is read from `data/crawl_runs/candidates.csv` (columns `source_report_id`, `系列名`), and API keys from `.env` (see `.env.example`). Then run `rotation parse / extract / evaluate --docid ... / load / factors / backtest`.
 
 For research and engineering demonstration only; not investment advice.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The license does not cover the aggregated results in `demo/data/`, which are derived from third-party reports and market data.

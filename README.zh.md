@@ -66,3 +66,7 @@ flowchart TD
 之后依次运行 `rotation parse / extract / evaluate --docid ... / load / factors / backtest`。
 
 仅为研究与工程展示，不构成投资建议。
+
+## 许可
+
+代码采用 [MIT License](LICENSE)。许可不包括 `demo/data/` 里的聚合结果，它们源自第三方研报和行情数据。
