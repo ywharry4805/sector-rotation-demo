@@ -14,19 +14,7 @@ It reads only the aggregated results in `demo/data/`, so no API keys are needed.
 
 ## Pipeline
 
-```mermaid
-flowchart TD
-    A["Source reports (PDF / XLSX)"] --> B["Parse<br/>PyMuPDF text and tables + OCR"]
-    B --> C["LLM extraction<br/>2 models x 3 runs, each run cached"]
-    C --> D["Evaluate<br/>consistency check + per-strategy consensus"]
-    D --> E["Sector mapping<br/>constituents → SW level-1"]
-    M["Tushare<br/>prices and index constituents"] --> E
-    M --> F
-    E --> L["DuckDB"]
-    L --> F["Analysis<br/>backtest, per-period excess, similarity, factor exposure"]
-    F --> G["Streamlit dashboard"]
-    R["Manual review<br/>strategy matching"] -.-> F
-```
+![Pipeline: source reports, parsing, LLM extraction, evaluation, sector mapping, storage, analysis and dashboard](docs/pipeline.svg)
 
 - **Extraction reliability:** each report is extracted 6 times; agreement is measured by the Jaccard index of the recommended sector sets, and a recommendation needs at least 3 votes.
 - **Sector mapping:** ETFs and indices are assigned to Shenwan (SW) level-1 sectors by their constituents. If the largest sector is below 35%, the instrument counts as broad-market and carries no sector view.
