@@ -1,0 +1,51 @@
+[project]
+name = "sector-rotation"
+version = "0.2.0"
+description = "券商行业轮动研报结构化、券商画像与共识策略平台"
+requires-python = ">=3.12"
+dependencies = [
+    "typer>=0.15",
+    "pandas>=2.2,<3",
+    "duckdb>=1.2,<2",
+    "pyarrow>=19",
+    "pydantic>=2.7",
+    "python-dotenv>=1.0",
+    "openai>=1.50",
+    "pymupdf>=1.24,<2",
+    "pypdf>=6,<7",
+    "openpyxl>=3.1",
+    "scipy>=1.13",
+    "rapidocr-onnxruntime>=1.4.4",
+]
+
+[project.optional-dependencies]
+backtest = ["tushare>=1.4"]
+viz = [
+    "matplotlib>=3.9,<4",
+]
+dashboard = [
+    "streamlit>=1.40,<2",
+    "plotly>=5.24,<7",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.11"]
+
+[project.scripts]
+rotation = "sector_rotation.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sector_rotation"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

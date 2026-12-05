@@ -1,0 +1,72 @@
+# 流水线参数；改动 prompt_version 或映射表后只需重跑下游步骤。
+
+[paths]
+raw_pdf = "data/raw_pdf"
+parsed_text = "data/parsed_text"
+llm_output = "data/llm_output"
+database = "data/rotation.duckdb"
+industry_map = "configs/industry_map.csv"
+evaluation = "evaluation"
+analysis = "data/analysis"
+market = "data/market"
+backtest = "data/backtest"
+candidates = "data/crawl_runs/candidates.csv"
+registry = "configs/strategy_registry.csv"
+factors = "data/factors/industry_exposure.parquet"
+
+[parser]
+# 文本层少于该字数的页视为图片页，走 OCR。
+ocr_min_chars = 200
+# 首页必选；其余页按关键词命中次数排序补入，总字数不超过 max_chars。
+section_keywords = ["推荐", "配置建议", "超配", "低配", "建议关注", "看好", "最新", "本期", "本周", "本月", "下期", "多头组合", "持仓", "得分"]
+max_chars = 30000
+
+[extraction]
+# extract_v4 与 v3 的 prompt 相同，只关闭两个模型的推理；v3 为推理开启的对照
+prompt_version = "extract_v4"
+runs_per_model = 3
+
+[extraction.models.deepseek]
+base_url = "https://api.deepseek.com"
+model = "deepseek-flash"
+api_key_env = "DEEPSEEK_API_KEY"
+temperature = 0.3
+max_tokens = 8000
+# 关闭推理（默认开启）；推理模式下 temperature 不生效，关闭后 0.3 才生效
+extra_body = { thinking = { type = "disabled" } }
+
+[extraction.models.qwen]
+# 2026-11-30 起以 Qwen 替换 Kimi（成本）；Kimi 的 v1/v2 输出保留在 data/llm_output/*/kimi/
+base_url = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+model = "qwen3.8-flash"
+api_key_env = "QWEN_API_KEY"
+temperature = 0.3
+# 默认带推理，推理 token 计入 max_tokens（短研报一次约 2.8k）
+max_tokens = 16000
+# 关闭推理（extract_v4 起）
+extra_body = { enable_thinking = false }
+
+[consistency]
+# 一致率阈值待确认；暂按以下取值标记不一致样本。
+min_jaccard = 0.8
+# 行业在全部请求中出现比例达到该值才进入共识集合。
+vote_share = 0.5
+
+[series]
+# 券商周报/月报系列的起始外发日期：清单生成、站内搜索和“完整系列”判断共用。补历史研报时改这里。
+start = "2026-05-01"
+
+[analysis]
+top_k = 5
+
+[backtest]
+# 外发日之后的第一个交易日开盘买入；周频持有 7 个自然日、月频持有到下一个自然月同一天（收盘卖出），
+# 期间同一策略出现新研报则在新研报的买入日开盘调仓；频率缺失按月频。
+weekly_days = 7
+# 按成分股映射时：第一大申万一级行业占比低于 min_top_share 的标的视为宽基/风格，不归任何行业；
+# 否则占比达到 min_industry_share 的行业都算推荐
+min_top_share = 0.35
+min_industry_share = 0.2
+consensus_k = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+# 不是行业轮动的策略（按“券商｜系列｜策略”通配排除）
+exclude = []
